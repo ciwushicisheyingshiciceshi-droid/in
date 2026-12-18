@@ -1,0 +1,119 @@
+index.html
+
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; touch-action: none; }
+  #web-mod-btn {
+    position: fixed; top: env(safe-area-inset-top, 12px); left: 112px; z-index: 9999;
+    padding: 8px 12px; border-radius: 10px; border: 0; font-weight: 700;
+    background: #f59e0b; color: #111;
+  }
+  #web-mod-menu {
+    position: fixed; top: calc(env(safe-area-inset-top, 12px) + 52px); left: 12px; z-index: 9999;
+    width: 220px; padding: 10px; border-radius: 12px; display: none;
+    background: rgba(15, 17, 22, 0.94); color: #fff; border: 1px solid #f59e0b;
+  }
+  #web-mod-menu button {
+    width: 100%; margin: 4px 0; padding: 8px; border-radius: 8px;
+    border: 0; background: #262b36; color: #fff; font-weight: 600;
+  }
+</style>
+
+<button id="web-mod-btn" type="button">مودات الويب</button>
+<div id="web-mod-menu">
+  <button type="button" onclick="window.WEB_MODS.addCash(1000)">+1000$ فلوس</button>
+  <button type="button" onclick="window.WEB_MODS.clearWanted()">تصفير النجوم</button>
+  <button type="button" onclick="window.WEB_MODS.toggleTurbo()">تبديل التيربو</button>
+  <button type="button" onclick="window.WEB_MODS.toggleNight()">إضاءة ليلية</button>
+</div>
+
+<script>
+  (() => {
+    const KEY = "cj_street_web_mods_v1";
+    const state = JSON.parse(localStorage.getItem(KEY) || '{"cash":500,"wanted":0,"turbo":false,"night":false}');
+    const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+    const applyVisuals = () => {
+      document.body.style.filter = state.night ? "brightness(0.68) contrast(1.08)" : "";
+    };
+
+    const btn = document.getElementById("web-mod-btn");
+    const menu = document.getElementById("web-mod-menu");
+    btn.addEventListener("click", () => {
+      menu.style.display = menu.style.display === "block" ? "none" : "block";
+    });
+
+    window.WEB_MODS = {
+      state,
+      addCash(amount) {
+        state.cash += amount;
+        if (typeof window.money === "number") window.money = state.cash;
+        save();
+      },
+      clearWanted() {
+        state.wanted = 0;
+        if (typeof window.wanted === "number") window.wanted = 0;
+        save();
+      },
+      toggleTurbo() {
+        state.turbo = !state.turbo;
+        window.turboEnabled = state.turbo;
+        save();
+      },
+      toggleNight() {
+        state.night = !state.night;
+        applyVisuals();
+        save();
+      }
+    };
+    applyVisuals();
+  })();
+</script>
+
+
+
+
+<style>
+  #sa-mods-panel {
+    position: fixed; top: 64px; left: 12px; z-index: 9999;
+    background: rgba(18, 18, 22, 0.92); color: #fff; border: 1px solid #f59e0b;
+    border-radius: 10px; padding: 10px; font-family: system-ui, sans-serif; display: none;
+  }
+  #sa-mods-panel button { display: block; width: 100%; margin: 5px 0; padding: 7px 10px; }
+</style>
+<button id="sa-mods-toggle" style="position:fixed;top:14px;left:110px;z-index:9999;padding:8px 12px;border-radius:8px;background:#f59e0b;color:#000;font-weight:700;border:0;">
+  مودات SA
+</button>
+<div id="sa-mods-panel">
+  <button onclick="window.CJ_MODS?.spawnCar('Sultan')">سيارة Sultan</button>
+  <button onclick="window.CJ_MODS?.setWanted(5)">5 نجوم مطاردة</button>
+  <button onclick="window.CJ_MODS?.toggleNight()">جو ليلي Grove</button>
+  <button onclick="window.CJ_MODS?.heal()">صحة وفلوس +1000</button>
+</div>
+<script>
+  const toggleBtn = document.getElementById('sa-mods-toggle');
+  const panel = document.getElementById('sa-mods-panel');
+  toggleBtn?.addEventListener('click', () => {
+    panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+  });
+  window.CJ_MODS = window.CJ_MODS || {
+    spawnCar(name) { console.log('Spawn:', name); },
+    setWanted(stars) { console.log('Wanted:', stars); },
+    toggleNight() { document.body.style.filter = document.body.style.filter ? '' : 'brightness(0.65) hue-rotate(190deg)'; },
+    heal() { console.log('Heal +1000'); }
+  };
+</script>
+
+
+
+
+function applyCashMod(amount) {
+  if (typeof window.money === "number") {
+    window.money += amount;
+  }
+}
+
+
