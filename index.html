@@ -1,0 +1,597 @@
+index.html
+
+
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>CJ Street 3D</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; touch-action: none; background: #0f172a;
+      font-family: system-ui, -apple-system, sans-serif; color: #fff;
+    }
+    canvas { display: block; }
+
+    /* HUD */
+    #hud {
+      position: fixed; top: calc(env(safe-area-inset-top, 10px) + 10px); right: 12px; left: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 20; gap: 8px;
+    }
+    .hud-box {
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(245, 158, 11, 0.65);
+      border-radius: 12px; padding: 8px 12px; font-size: 13px; line-height: 1.5;
+      backdrop-filter: blur(6px);
+    }
+    .stars { color: #fbbf24; letter-spacing: 2px; font-size: 15px; }
+    .hud-actions { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; }
+    .hud-btn {
+      border: 0; border-radius: 10px; padding: 8px 11px; font-weight: 700; font-size: 12px;
+      background: #f59e0b; color: #111827;
+    }
+    .hud-btn.dark { background: #1e293b; color: #fff; border: 1px solid #475569; }
+
+    /* Dialogue / Zone Banner */
+    #dialog-box {
+      position: fixed; bottom: calc(env(safe-area-inset-bottom, 14px) + 158px);
+      left: 50%; transform: translateX(-50%); width: min(92vw, 520px);
+      background: rgba(9, 13, 24, 0.92); border: 1px solid #f59e0b;
+      border-radius: 14px; padding: 12px 14px; z-index: 30; display: none;
+    }
+    #dialog-speaker { color: #fbbf24; font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+    #dialog-text { font-size: 14px; line-height: 1.5; margin-bottom: 8px; }
+    #dialog-choices { display: flex; gap: 8px; flex-wrap: wrap; }
+    #dialog-choices button {
+      border: 0; border-radius: 8px; padding: 7px 11px; font-weight: 700;
+      background: #f59e0b; color: #111; font-size: 12px;
+    }
+
+    /* Joystick */
+    #joy-zone {
+      position: fixed; left: 20px; bottom: calc(env(safe-area-inset-bottom, 16px) + 20px);
+      width: 124px; height: 124px; border-radius: 50%;
+      background: rgba(15, 23, 42, 0.55); border: 2px solid rgba(245, 158, 11, 0.85);
+      z-index: 25; touch-action: none;
+    }
+    #joy-knob {
+      position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
+      margin: -26px 0 0 -26px; border-radius: 50%; background: #f59e0b;
+      pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+
+    /* Right Controls */
+    #pad-right {
+      position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom, 16px) + 22px);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; z-index: 25;
+    }
+    .pad-btn {
+      border: 0; border-radius: 12px; padding: 12px 14px; font-weight: 800; font-size: 13px;
+      background: rgba(30, 41, 59, 0.9); color: #fff; border: 1px solid rgba(255,255,255,0.18);
+    }
+    .pad-btn.accent { background: #ef4444; color: #fff; border: 0; }
+    .pad-btn.gold { background: #f59e0b; color: #111; border: 0; }
+
+    /* Mods Panel */
+    #mods-panel {
+      position: fixed; top: calc(env(safe-area-inset-top, 10px) + 64px); left: 12px;
+      width: 225px; background: rgba(15, 23, 42, 0.95); border: 1px solid #f59e0b;
+      border-radius: 14px; padding: 10px; z-index: 40; display: none;
+    }
+    #mods-panel button {
+      width: 100%; margin: 4px 0; padding: 8px; border-radius: 9px; border: 0;
+      background: #1e293b; color: #fff; font-weight: 700; font-size: 12px;
+    }
+
+    #toast {
+      position: fixed; top: calc(env(safe-area-inset-top, 10px) + 74px); left: 50%;
+      transform: translateX(-50%); background: rgba(17, 24, 39, 0.92);
+      border: 1px solid #38bdf8; padding: 7px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; z-index: 35; display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div class="hud-box">
+      <div>الرصيد: <strong id="hud-cash">$500</strong> | الوظيفة: <strong id="hud-job">عاطل</strong></div>
+      <div>الصحة: <strong id="hud-hp">100%</strong> | الوقت: <strong id="hud-time">نهار</strong></div>
+      <div class="stars" id="hud-stars">☆☆☆☆☆</div>
+    </div>
+    <div class="hud-actions">
+      <button class="hud-btn" id="btn-mods" type="button">المودات</button>
+      <button class="hud-btn dark" id="btn-cam" type="button">الكاميرا</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="mods-panel">
+    <button type="button" onclick="MODS.cash(2500)">+2500$ كاش</button>
+    <button type="button" onclick="MODS.clearWanted()">تصفير النجوم</button>
+    <button type="button" onclick="MODS.toggleTurbo()">تبديل التيربو</button>
+    <button type="button" onclick="MODS.toggleTime()">نهار / ليل</button>
+    <button type="button" onclick="MODS.spawnCrowd()">زيادة الناس</button>
+    <button type="button" onclick="MODS.tpBeach()">انتقال للشاطئ</button>
+    <button type="button" onclick="MODS.tpPolice()">انتقال للشرطة</button>
+  </div>
+
+  <div id="dialog-box">
+    <div id="dialog-speaker">المتحدث</div>
+    <div id="dialog-text">...</div>
+    <div id="dialog-choices"></div>
+  </div>
+
+  <div id="joy-zone"><div id="joy-knob"></div></div>
+
+  <div id="pad-right">
+    <button class="pad-btn gold" id="btn-interact" type="button">تفاعل / كلام</button>
+    <button class="pad-btn accent" id="btn-rob" type="button">سرقة المحل</button>
+    <button class="pad-btn" id="btn-job" type="button">توظيف / مهمة</button>
+    <button class="pad-btn" id="btn-turbo" type="button">تيربو</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+
+    // --- حالة اللعبة وحفظها ---
+    const SAVE_KEY = "cj_street_3d_save_v1";
+    const game = Object.assign({
+      cash: 500, hp: 100, wanted: 0, job: "عاطل",
+      night: false, turbo: false, camMode: 0, deliveries: 0
+    }, JSON.parse(localStorage.getItem(SAVE_KEY) || "{}"));
+
+    const saveGame = () => localStorage.setItem(SAVE_KEY, JSON.stringify({
+      cash: game.cash, hp: game.hp, wanted: game.wanted, job: game.job, night: game.night, deliveries: game.deliveries
+    }));
+
+    // --- صوتيات خفيفة (Web Audio) ---
+    let audioCtx = null;
+    function beep(freq = 440, dur = 0.12, type = "sine") {
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.value = freq;
+        gain.gain.value = 0.08;
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+
+    function speakLine(arText) {
+      try {
+        if ("speechSynthesis" in window) {
+          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(arText);
+          u.lang = "ar-SA"; u.rate = 1.05;
+          speechSynthesis.speak(u);
+        }
+      } catch {}
+    }
+
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.style.display = "none", 2400);
+    }
+
+    // --- مشهد 3D ---
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 420);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x334155, 0.9);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff3d6, 1.35);
+    sunLight.position.set(60, 95, 45);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    scene.add(sunLight);
+
+    // أرضية المدينة + الشاطئ + البحر
+    const cityGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(340, 260),
+      new THREE.MeshStandardMaterial({ color: 0x2c333d, roughness: 0.9 })
+    );
+    cityGround.rotation.x = -Math.PI / 2;
+    cityGround.receiveShadow = true;
+    scene.add(cityGround);
+
+    const beachSand = new THREE.Mesh(
+      new THREE.PlaneGeometry(340, 62),
+      new THREE.MeshStandardMaterial({ color: 0xe6cc96, roughness: 0.95 })
+    );
+    beachSand.rotation.x = -Math.PI / 2;
+    beachSand.position.set(0, 0.04, 145);
+    beachSand.receiveShadow = true;
+    scene.add(beachSand);
+
+    const seaMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(460, 160),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.2 })
+    );
+    seaMesh.rotation.x = -Math.PI / 2;
+    seaMesh.position.set(0, -0.35, 245);
+    scene.add(seaMesh);
+
+    // شبكة طرق واضحة
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e2229, roughness: 0.85 });
+    for (let z = -90; z <= 90; z += 60) {
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(320, 14), roadMat);
+      road.rotation.x = -Math.PI / 2; road.position.set(0, 0.03, z);
+      scene.add(road);
+    }
+    for (let x = -120; x <= 120; x += 80) {
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 210), roadMat);
+      road.rotation.x = -Math.PI / 2; road.position.set(x, 0.03, 0);
+      scene.add(road);
+    }
+
+    // بناء معلم مميز (محل / مركز شرطة / مكتب توظيف)
+    function makeBuilding(x, z, w, d, h, color, beaconColor) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.75 })
+      );
+      body.position.y = h / 2;
+      body.castShadow = true; body.receiveShadow = true;
+      group.add(body);
+
+      const door = new THREE.Mesh(
+        new THREE.BoxGeometry(4.2, 4.5, 0.6),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a })
+      );
+      door.position.set(0, 2.25, d / 2 + 0.2);
+      group.add(door);
+
+      const beacon = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.1, 0.4, 16),
+        new THREE.MeshBasicMaterial({ color: beaconColor })
+      );
+      beacon.position.set(0, 0.2, d / 2 + 4.5);
+      group.add(beacon);
+
+      group.position.set(x, 0, z);
+      scene.add(group);
+      return group;
+    }
+
+    const shopZone = { x: -40, z: -20, name: "سوبرماركت الحارة", type: "shop" };
+    const policeZone = { x: 40, z: -20, name: "مركز الشرطة", type: "police" };
+    const jobZone = { x: 0, z: -72, name: "مكتب التوظيف والتوصيل", type: "job" };
+    const beachZone = { x: 0, z: 132, name: "شاطئ الغروب", type: "beach" };
+
+    makeBuilding(shopZone.x, shopZone.z, 22, 18, 11, 0x16a34a, 0x4ade80);
+    makeBuilding(policeZone.x, policeZone.z, 26, 20, 14, 0x1d4ed8, 0x60a5fa);
+    makeBuilding(jobZone.x, jobZone.z, 24, 18, 12, 0xd97706, 0xfbbf24);
+
+    // مبانٍ إضافية لإعطاء عمق للمدينة
+    const cityBlocks = [
+      [-120, -40, 22, 22, 24], [-120, 35, 20, 24, 18],
+      [120, -40, 24, 22, 28], [120, 35, 22, 20, 20],
+      [-80, -72, 26, 18, 16], [80, -72, 26, 18, 22]
+    ];
+    for (const [x, z, w, d, h] of cityBlocks) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
+      );
+      m.position.set(x, h / 2, z); m.castShadow = true; m.receiveShadow = true;
+      scene.add(m);
+    }
+
+    // نخيل الشاطئ
+    for (let x = -110; x <= 110; x += 36) {
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.7, 9, 8),
+        new THREE.MeshStandardMaterial({ color: 0x78350f })
+      );
+      trunk.position.set(x, 4.5, 142);
+      const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(3.4, 4.5, 7),
+        new THREE.MeshStandardMaterial({ color: 0x15803d })
+      );
+      crown.position.set(x, 10, 142);
+      scene.add(trunk, crown);
+    }
+
+    // اللاعب (CJ)
+    const player = new THREE.Group();
+    const pBody = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 2.5, 1.2),
+      new THREE.MeshStandardMaterial({ color: 0x22c55e })
+    );
+    pBody.position.y = 1.25; pBody.castShadow = true;
+    const pHead = new THREE.Mesh(
+      new THREE.BoxGeometry(1.0, 1.0, 1.0),
+      new THREE.MeshStandardMaterial({ color: 0x92400e })
+    );
+    pHead.position.y = 3.0;
+    player.add(pBody, pHead);
+    player.position.set(0, 0, 15);
+    scene.add(player);
+
+    // الناس (NPCs) مع حوارات
+    const linesPool = [
+      ["سالم (أهل الحارة)", "يا CJ انتبه، الشرطة تراقب السوبرماركت اليوم!"],
+      ["أبو فهد (سائق)", "الشاطئ وراك، والمكتب شمال لو تبي شغل محترم."],
+      ["نورة (متسوقة)", "الأسعار نار، بس لا تفكر تسرق وتطيح في يدهم."],
+      ["عريف الشرطة", "الزم القانون ولا تخلينا نفتح ملف المطاردة."]
+    ];
+    const npcs = [];
+    function spawnNPC(x, z, idx) {
+      const g = new THREE.Group();
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 2.2, 1.1),
+        new THREE.MeshStandardMaterial({ color: [0xf59e0b, 0x38bdf8, 0xe879f9, 0x94a3b8][idx % 4] })
+      );
+      mesh.position.y = 1.1; mesh.castShadow = true;
+      g.add(mesh);
+      g.position.set(x, 0, z);
+      g.userData = {
+        dir: Math.random() * Math.PI * 2,
+        speed: 0.05 + Math.random() * 0.05,
+        quote: linesPool[idx % linesPool.length]
+      };
+      scene.add(g);
+      npcs.push(g);
+    }
+    for (let i = 0; i < 24; i++) {
+      spawnNPC((Math.random() - 0.5) * 180, (Math.random() - 0.5) * 130, i);
+    }
+
+    // سيارات تتحرك في الشوارع
+    const cars = [];
+    for (let i = 0; i < 6; i++) {
+      const car = new THREE.Mesh(
+        new THREE.BoxGeometry(4.6, 1.8, 2.4),
+        new THREE.MeshStandardMaterial({ color: [0xef4444, 0xfacc15, 0x3b82f6, 0xe2e8f0][i % 4] })
+      );
+      const laneZ = i % 2 === 0 ? -30 : 30;
+      car.position.set(-140 + i * 50, 0.95, laneZ);
+      car.userData = { dir: i % 2 === 0 ? 1 : -1, speed: 0.35 + (i % 3) * 0.1 };
+      scene.add(car); cars.push(car);
+    }
+
+    // --- HUD والتحديثات ---
+    const hudCash = document.getElementById("hud-cash");
+    const hudJob = document.getElementById("hud-job");
+    const hudHp = document.getElementById("hud-hp");
+    const hudTime = document.getElementById("hud-time");
+    const hudStars = document.getElementById("hud-stars");
+
+    function applyTime() {
+      if (game.night) {
+        scene.background = new THREE.Color(0x090d1a);
+        scene.fog = new THREE.Fog(0x090d1a, 35, 195);
+        hemiLight.intensity = 0.32; sunLight.intensity = 0.25;
+        hudTime.textContent = "ليل";
+      } else {
+        scene.background = new THREE.Color(0x7dd3fc);
+        scene.fog = new THREE.Fog(0xbae6fd, 65, 260);
+        hemiLight.intensity = 0.95; sunLight.intensity = 1.35;
+        hudTime.textContent = "نهار";
+      }
+    }
+
+    function refreshHUD() {
+      hudCash.textContent = `$${game.cash}`;
+      hudJob.textContent = game.job;
+      hudHp.textContent = `${game.hp}%`;
+      hudStars.textContent = "★".repeat(game.wanted) + "☆".repeat(5 - game.wanted);
+      applyTime();
+      saveGame();
+    }
+
+    // --- الحوار والتفاعل ---
+    const dialogBox = document.getElementById("dialog-box");
+    const dialogSpeaker = document.getElementById("dialog-speaker");
+    const dialogText = document.getElementById("dialog-text");
+    const dialogChoices = document.getElementById("dialog-choices");
+
+    function openDialog(speaker, text, choices = []) {
+      dialogSpeaker.textContent = speaker;
+      dialogText.textContent = text;
+      dialogChoices.innerHTML = "";
+      for (const c of choices) {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = c.label;
+        b.onclick = () => { c.fn(); closeDialog(); };
+        dialogChoices.appendChild(b);
+      }
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button"; closeBtn.textContent = "إغلاق";
+      closeBtn.onclick = closeDialog;
+      dialogChoices.appendChild(closeBtn);
+      dialogBox.style.display = "block";
+      speakLine(text);
+    }
+    function closeDialog() { dialogBox.style.display = "none"; }
+
+    function distTo(z) { return Math.hypot(player.position.x - z.x, player.position.z - z.z); }
+
+    document.getElementById("btn-interact").onclick = () => {
+      beep(520, 0.08);
+      if (distTo(policeZone) < 22) {
+        openDialog("مركز الشرطة", game.wanted > 0 ? "عليك مطاردة! تبي تسلم نفسك وتدفع غرامة؟" : "الأمور هادية. تحتاج رخصة أو دعم؟", [
+          ...(game.wanted > 0 ? [{
+            label: `دفع غرامة $${game.wanted * 250}`,
+            fn: () => {
+              const fine = game.wanted * 250;
+              if (game.cash >= fine) { game.cash -= fine; game.wanted = 0; showToast("تم تسوية القضية"); }
+              else showToast("رصيدك لا يكفي الغرامة");
+              refreshHUD();
+            }
+          }] : []),
+          { label: "توظيف: حارس أمن (+$300)", fn: () => { game.job = "حارس أمن"; game.cash += 300; refreshHUD(); showToast("تم تعيينك حارس أمن"); } }
+        ]);
+        return;
+      }
+      if (distTo(jobZone) < 22) {
+        openDialog("مكتب التوظيف", "نحتاج سائق توصيل بين السوبرماركت والشاطئ. جاهز؟", [
+          { label: "استلام مهمة توصيل (+$450)", fn: () => { game.job = "سائق توصيل"; game.cash += 450; game.deliveries++; refreshHUD(); showToast("تم إتمام توصيلة"); } },
+          { label: "إسعاف وتجديد الصحة", fn: () => { game.hp = 100; refreshHUD(); showToast("اكتملت الصحة 100%"); } }
+        ]);
+        return;
+      }
+      if (distTo(shopZone) < 22) {
+        openDialog("سوبرماركت الحارة", "أهلاً CJ! تبي تشتري مشروب طاقة أو تراقب الكاشير؟", [
+          { label: "شراء صحة (-$120)", fn: () => { if (game.cash >= 120) { game.cash -= 120; game.hp = Math.min(100, game.hp + 35); refreshHUD(); } } }
+        ]);
+        return;
+      }
+      if (distTo(beachZone) < 28) {
+        openDialog("شاطئ الغروب", "الهواء هنا يبرد الأعصاب. تبي تستريح وترجع صحتك؟", [
+          { label: "استراحة على الشاطئ (+20% صحة)", fn: () => { game.hp = Math.min(100, game.hp + 20); refreshHUD(); } }
+        ]);
+        return;
+      }
+      // أقرب شخص في الشارع
+      let nearest = npcs[0], best = 999;
+      for (const n of npcs) {
+        const d = Math.hypot(player.position.x - n.position.x, player.position.z - n.position.z);
+        if (d < best) { best = d; nearest = n; }
+      }
+      const [spk, line] = nearest.userData.quote;
+      openDialog(spk, line);
+    };
+
+    document.getElementById("btn-rob").onclick = () => {
+      if (distTo(shopZone) > 24) {
+        showToast("اقترب من باب السوبرماركت أولاً");
+        return;
+      }
+      beep(210, 0.25, "sawtooth");
+      const loot = 750 + Math.floor(Math.random() * 500);
+      game.cash += loot;
+      game.wanted = Math.min(5, game.wanted + 2);
+      refreshHUD();
+      openDialog("إنذار السرقة!", `سرقت $${loot} والشرطة تحركت! النجوم الآن: ${game.wanted}`);
+    };
+
+    document.getElementById("btn-job").onclick = () => {
+      game.job = game.job === "سائق توصيل" ? "حارس أمن" : "سائق توصيل";
+      game.cash += 250;
+      refreshHUD();
+      showToast(`مكافأة دوام ${game.job}: +$250`);
+    };
+
+    document.getElementById("btn-turbo").onclick = () => {
+      game.turbo = !game.turbo;
+      showToast(game.turbo ? "التيربو مفعل" : "التيربو متوقف");
+    };
+
+    document.getElementById("btn-cam").onclick = () => {
+      game.camMode = (game.camMode + 1) % 2;
+      showToast(game.camMode === 0 ? "كاميرا مطاردة" : "كاميرا جوية");
+    };
+
+    // --- لوحة المودات ---
+    const modsPanel = document.getElementById("mods-panel");
+    document.getElementById("btn-mods").onclick = () => {
+      modsPanel.style.display = modsPanel.style.display === "block" ? "none" : "block";
+    };
+    window.MODS = {
+      cash(v) { game.cash += v; refreshHUD(); showToast(`+$${v}`); },
+      clearWanted() { game.wanted = 0; refreshHUD(); showToast("تم تصفير النجوم"); },
+      toggleTurbo() { game.turbo = !game.turbo; showToast(game.turbo ? "تيربو ON" : "تيربو OFF"); },
+      toggleTime() { game.night = !game.night; refreshHUD(); },
+      spawnCrowd() {
+        for (let i = 0; i < 8; i++) spawnNPC((Math.random() - 0.5) * 180, (Math.random() - 0.5) * 130, npcs.length + i);
+        showToast("تمت إضافة مشاة جدد");
+      },
+      tpBeach() { player.position.set(0, 0, 128); showToast("وصلت للشاطئ"); },
+      tpPolice() { player.position.set(40, 0, 2); showToast("أمام مركز الشرطة"); }
+    };
+
+    // --- عصا التحكم اللمسية ---
+    const joyZone = document.getElementById("joy-zone");
+    const joyKnob = document.getElementById("joy-knob");
+    const joy = { x: 0, y: 0 };
+    let joyId = null, jcx = 0, jcy = 0;
+    const maxR = 36;
+
+    function setJoy(dx, dy) {
+      const dist = Math.hypot(dx, dy);
+      const s = dist > maxR ? maxR / dist : 1;
+      const cx = dx * s, cy = dy * s;
+      joyKnob.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
+      joy.x = cx / maxR; joy.y = cy / maxR;
+    }
+    joyZone.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); joyZone.setPointerCapture(e.pointerId); joyId = e.pointerId;
+      const r = joyZone.getBoundingClientRect(); jcx = r.left + r.width / 2; jcy = r.top + r.height / 2;
+      setJoy(e.clientX - jcx, e.clientY - jcy);
+    });
+    joyZone.addEventListener("pointermove", (e) => { if (e.pointerId === joyId) setJoy(e.clientX - jcx, e.clientY - jcy); });
+    const releaseJoy = (e) => { if (e.pointerId === joyId) { joyId = null; setJoy(0, 0); } };
+    joyZone.addEventListener("pointerup", releaseJoy); joyZone.addEventListener("pointercancel", releaseJoy);
+
+    // --- حلقة اللعب ---
+    refreshHUD();
+    let tick = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      tick += 0.02;
+
+      const spd = game.turbo ? 0.72 : 0.34;
+      player.position.x = THREE.MathUtils.clamp(player.position.x + joy.x * spd, -155, 155);
+      player.position.z = THREE.MathUtils.clamp(player.position.z + joy.y * spd, -95, 165);
+      if (Math.hypot(joy.x, joy.y) > 0.08) {
+        player.rotation.y = Math.atan2(joy.x, joy.y);
+      }
+
+      // حركة البحر الخفيفة
+      seaMesh.position.y = -0.35 + Math.sin(tick * 1.4) * 0.14;
+
+      // حركة الناس
+      for (const n of npcs) {
+        n.position.x += Math.cos(n.userData.dir) * n.userData.speed;
+        n.position.z += Math.sin(n.userData.dir) * n.userData.speed;
+        if (Math.abs(n.position.x) > 145 || n.position.z < -85 || n.position.z > 152) {
+          n.userData.dir += Math.PI;
+        }
+      }
+
+      // حركة السيارات
+      for (const c of cars) {
+        c.position.x += c.userData.dir * c.userData.speed;
+        if (c.position.x > 165) c.position.x = -165;
+        if (c.position.x < -165) c.position.x = 165;
+      }
+
+      // الكاميرا
+      const targetPos = game.camMode === 0
+        ? new THREE.Vector3(player.position.x, 15, player.position.z + 28)
+        : new THREE.Vector3(player.position.x, 48, player.position.z + 32);
+      camera.position.lerp(targetPos, 0.08);
+      camera.lookAt(player.position.x, 1.5, player.position.z);
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
